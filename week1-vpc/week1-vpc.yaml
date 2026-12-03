@@ -1,0 +1,444 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Description: >-
+  Secure AWS Network - Week 1. VPC with public/app/db subnets in two AZs, IGW, NAT,
+  route tables, Security Groups, NACLs, EC2 (SSM only), ALB and RDS MySQL.
+  Cost warning: NAT Gateway, ALB and RDS are billed per hour. Delete the stack when finished.
+
+Parameters:
+  NamePrefix:
+    Type: String
+    Default: secure
+    Description: Prefix for the Name tags (use e.g. "cfn" if the manually built secure-vpc still exists).
+  DBPassword:
+    Type: String
+    NoEcho: true
+    MinLength: 8
+    MaxLength: 41
+    AllowedPattern: ^[^/'"@ ]{8,41}$
+    ConstraintDescription: 8-41 characters, without / ' " @ or spaces.
+    Description: RDS master password (not stored in the template).
+  LatestAmiId:
+    Type: AWS::SSM::Parameter::Value<AWS::EC2::Image::Id>
+    Default: /aws/service/ami-amazon-linux-latest/al2023-ami-kernel-default-x86_64
+
+Resources:
+  # ---------------------------------------------------------------- VPC
+  Vpc:
+    Type: AWS::EC2::VPC
+    Properties:
+      CidrBlock: 10.0.0.0/16
+      EnableDnsSupport: true
+      EnableDnsHostnames: true
+      Tags:
+        - { Key: Name, Value: !Sub "${NamePrefix}-vpc" }
+        - { Key: Project, Value: SecureNet }
+
+  # ---------------------------------------------------------------- Subnets
+  PublicSubnetA:
+    Type: AWS::EC2::Subnet
+    Properties:
+      VpcId: !Ref Vpc
+      CidrBlock: 10.0.1.0/24
+      AvailabilityZone: !Select [0, !GetAZs ""]
+      Tags:
+        - { Key: Name, Value: public-a }
+        - { Key: Project, Value: SecureNet }
+  PublicSubnetB:
+    Type: AWS::EC2::Subnet
+    Properties:
+      VpcId: !Ref Vpc
+      CidrBlock: 10.0.2.0/24
+      AvailabilityZone: !Select [1, !GetAZs ""]
+      Tags:
+        - { Key: Name, Value: public-b }
+        - { Key: Project, Value: SecureNet }
+  AppSubnetA:
+    Type: AWS::EC2::Subnet
+    Properties:
+      VpcId: !Ref Vpc
+      CidrBlock: 10.0.11.0/24
+      AvailabilityZone: !Select [0, !GetAZs ""]
+      Tags:
+        - { Key: Name, Value: app-a }
+        - { Key: Project, Value: SecureNet }
+  AppSubnetB:
+    Type: AWS::EC2::Subnet
+    Properties:
+      VpcId: !Ref Vpc
+      CidrBlock: 10.0.12.0/24
+      AvailabilityZone: !Select [1, !GetAZs ""]
+      Tags:
+        - { Key: Name, Value: app-b }
+        - { Key: Project, Value: SecureNet }
+  DbSubnetA:
+    Type: AWS::EC2::Subnet
+    Properties:
+      VpcId: !Ref Vpc
+      CidrBlock: 10.0.21.0/24
+      AvailabilityZone: !Select [0, !GetAZs ""]
+      Tags:
+        - { Key: Name, Value: db-a }
+        - { Key: Project, Value: SecureNet }
+  DbSubnetB:
+    Type: AWS::EC2::Subnet
+    Properties:
+      VpcId: !Ref Vpc
+      CidrBlock: 10.0.22.0/24
+      AvailabilityZone: !Select [1, !GetAZs ""]
+      Tags:
+        - { Key: Name, Value: db-b }
+        - { Key: Project, Value: SecureNet }
+
+  # ---------------------------------------------------------------- Gateways
+  InternetGateway:
+    Type: AWS::EC2::InternetGateway
+    Properties:
+      Tags:
+        - { Key: Name, Value: !Sub "${NamePrefix}-igw" }
+        - { Key: Project, Value: SecureNet }
+  IgwAttachment:
+    Type: AWS::EC2::VPCGatewayAttachment
+    Properties:
+      VpcId: !Ref Vpc
+      InternetGatewayId: !Ref InternetGateway
+  NatEip:
+    Type: AWS::EC2::EIP
+    DependsOn: IgwAttachment
+    Properties:
+      Domain: vpc
+      Tags:
+        - { Key: Name, Value: !Sub "${NamePrefix}-nat-eip" }
+        - { Key: Project, Value: SecureNet }
+  NatGateway:
+    Type: AWS::EC2::NatGateway
+    Properties:
+      AllocationId: !GetAtt NatEip.AllocationId
+      SubnetId: !Ref PublicSubnetA
+      Tags:
+        - { Key: Name, Value: !Sub "${NamePrefix}-nat" }
+        - { Key: Project, Value: SecureNet }
+
+  # ---------------------------------------------------------------- Route tables
+  PublicRouteTable:
+    Type: AWS::EC2::RouteTable
+    Properties:
+      VpcId: !Ref Vpc
+      Tags:
+        - { Key: Name, Value: public-rt }
+        - { Key: Project, Value: SecureNet }
+  PublicDefaultRoute:
+    Type: AWS::EC2::Route
+    DependsOn: IgwAttachment
+    Properties:
+      RouteTableId: !Ref PublicRouteTable
+      DestinationCidrBlock: 0.0.0.0/0
+      GatewayId: !Ref InternetGateway
+  PublicRtAssocA:
+    Type: AWS::EC2::SubnetRouteTableAssociation
+    Properties: { SubnetId: !Ref PublicSubnetA, RouteTableId: !Ref PublicRouteTable }
+  PublicRtAssocB:
+    Type: AWS::EC2::SubnetRouteTableAssociation
+    Properties: { SubnetId: !Ref PublicSubnetB, RouteTableId: !Ref PublicRouteTable }
+
+  AppRouteTable:
+    Type: AWS::EC2::RouteTable
+    Properties:
+      VpcId: !Ref Vpc
+      Tags:
+        - { Key: Name, Value: app-rt }
+        - { Key: Project, Value: SecureNet }
+  AppDefaultRoute:
+    Type: AWS::EC2::Route
+    Properties:
+      RouteTableId: !Ref AppRouteTable
+      DestinationCidrBlock: 0.0.0.0/0
+      NatGatewayId: !Ref NatGateway
+  AppRtAssocA:
+    Type: AWS::EC2::SubnetRouteTableAssociation
+    Properties: { SubnetId: !Ref AppSubnetA, RouteTableId: !Ref AppRouteTable }
+  AppRtAssocB:
+    Type: AWS::EC2::SubnetRouteTableAssociation
+    Properties: { SubnetId: !Ref AppSubnetB, RouteTableId: !Ref AppRouteTable }
+
+  DbRouteTable:
+    Type: AWS::EC2::RouteTable
+    Properties:
+      VpcId: !Ref Vpc
+      Tags:
+        - { Key: Name, Value: db-rt }
+        - { Key: Project, Value: SecureNet }
+  DbRtAssocA:
+    Type: AWS::EC2::SubnetRouteTableAssociation
+    Properties: { SubnetId: !Ref DbSubnetA, RouteTableId: !Ref DbRouteTable }
+  DbRtAssocB:
+    Type: AWS::EC2::SubnetRouteTableAssociation
+    Properties: { SubnetId: !Ref DbSubnetB, RouteTableId: !Ref DbRouteTable }
+
+  # ---------------------------------------------------------------- Security groups
+  # Rules that would create circular references (alb<->app<->db) are separate resources.
+  DbSg:
+    Type: AWS::EC2::SecurityGroup
+    Properties:
+      GroupName: !Sub "${NamePrefix}-db-sg"
+      GroupDescription: Allow MySQL from app servers only
+      VpcId: !Ref Vpc
+      # Placeholder loopback rule: replaces the default allow-all egress, so the DB has no real outbound access.
+      SecurityGroupEgress:
+        - { IpProtocol: "-1", CidrIp: 127.0.0.1/32, Description: No outbound traffic (placeholder) }
+      Tags:
+        - { Key: Name, Value: db-sg }
+        - { Key: Project, Value: SecureNet }
+  AppSg:
+    Type: AWS::EC2::SecurityGroup
+    Properties:
+      GroupName: !Sub "${NamePrefix}-app-sg"
+      GroupDescription: Allow HTTP from ALB only
+      VpcId: !Ref Vpc
+      SecurityGroupEgress:
+        - { IpProtocol: tcp, FromPort: 443, ToPort: 443, CidrIp: 0.0.0.0/0, Description: HTTPS for updates and SSM via NAT }
+        - { IpProtocol: tcp, FromPort: 3306, ToPort: 3306, DestinationSecurityGroupId: !Ref DbSg, Description: MySQL to database }
+      Tags:
+        - { Key: Name, Value: app-sg }
+        - { Key: Project, Value: SecureNet }
+  AlbSg:
+    Type: AWS::EC2::SecurityGroup
+    Properties:
+      GroupName: !Sub "${NamePrefix}-alb-sg"
+      GroupDescription: Allow HTTP from internet to ALB
+      VpcId: !Ref Vpc
+      SecurityGroupIngress:
+        - { IpProtocol: tcp, FromPort: 80, ToPort: 80, CidrIp: 0.0.0.0/0, Description: Public HTTP }
+      SecurityGroupEgress:
+        - { IpProtocol: tcp, FromPort: 80, ToPort: 80, DestinationSecurityGroupId: !Ref AppSg, Description: HTTP to app servers }
+      Tags:
+        - { Key: Name, Value: alb-sg }
+        - { Key: Project, Value: SecureNet }
+  AppIngressFromAlb:
+    Type: AWS::EC2::SecurityGroupIngress
+    Properties:
+      GroupId: !Ref AppSg
+      IpProtocol: tcp
+      FromPort: 80
+      ToPort: 80
+      SourceSecurityGroupId: !Ref AlbSg
+      Description: HTTP from ALB
+  DbIngressFromApp:
+    Type: AWS::EC2::SecurityGroupIngress
+    Properties:
+      GroupId: !Ref DbSg
+      IpProtocol: tcp
+      FromPort: 3306
+      ToPort: 3306
+      SourceSecurityGroupId: !Ref AppSg
+      Description: MySQL from app servers
+
+  # ---------------------------------------------------------------- NACLs
+  PublicNacl:
+    Type: AWS::EC2::NetworkAcl
+    Properties:
+      VpcId: !Ref Vpc
+      Tags: [{ Key: Name, Value: public-nacl }, { Key: Project, Value: SecureNet }]
+  PublicNaclIn100:
+    Type: AWS::EC2::NetworkAclEntry
+    Properties: { NetworkAclId: !Ref PublicNacl, RuleNumber: 100, Protocol: 6, RuleAction: allow, Egress: false, CidrBlock: 0.0.0.0/0, PortRange: { From: 80, To: 80 } }
+  PublicNaclIn110:
+    Type: AWS::EC2::NetworkAclEntry
+    Properties: { NetworkAclId: !Ref PublicNacl, RuleNumber: 110, Protocol: 6, RuleAction: allow, Egress: false, CidrBlock: 0.0.0.0/0, PortRange: { From: 443, To: 443 } }
+  PublicNaclIn120:
+    Type: AWS::EC2::NetworkAclEntry
+    Properties: { NetworkAclId: !Ref PublicNacl, RuleNumber: 120, Protocol: 6, RuleAction: allow, Egress: false, CidrBlock: 0.0.0.0/0, PortRange: { From: 1024, To: 65535 } }
+  PublicNaclOut100:
+    Type: AWS::EC2::NetworkAclEntry
+    Properties: { NetworkAclId: !Ref PublicNacl, RuleNumber: 100, Protocol: 6, RuleAction: allow, Egress: true, CidrBlock: 0.0.0.0/0, PortRange: { From: 80, To: 80 } }
+  PublicNaclOut110:
+    Type: AWS::EC2::NetworkAclEntry
+    Properties: { NetworkAclId: !Ref PublicNacl, RuleNumber: 110, Protocol: 6, RuleAction: allow, Egress: true, CidrBlock: 0.0.0.0/0, PortRange: { From: 443, To: 443 } }
+  PublicNaclOut120:
+    Type: AWS::EC2::NetworkAclEntry
+    Properties: { NetworkAclId: !Ref PublicNacl, RuleNumber: 120, Protocol: 6, RuleAction: allow, Egress: true, CidrBlock: 0.0.0.0/0, PortRange: { From: 1024, To: 65535 } }
+  PublicNaclAssocA:
+    Type: AWS::EC2::SubnetNetworkAclAssociation
+    Properties: { SubnetId: !Ref PublicSubnetA, NetworkAclId: !Ref PublicNacl }
+  PublicNaclAssocB:
+    Type: AWS::EC2::SubnetNetworkAclAssociation
+    Properties: { SubnetId: !Ref PublicSubnetB, NetworkAclId: !Ref PublicNacl }
+
+  AppNacl:
+    Type: AWS::EC2::NetworkAcl
+    Properties:
+      VpcId: !Ref Vpc
+      Tags: [{ Key: Name, Value: app-nacl }, { Key: Project, Value: SecureNet }]
+  AppNaclIn100:
+    Type: AWS::EC2::NetworkAclEntry
+    Properties: { NetworkAclId: !Ref AppNacl, RuleNumber: 100, Protocol: 6, RuleAction: allow, Egress: false, CidrBlock: 10.0.1.0/24, PortRange: { From: 80, To: 80 } }
+  AppNaclIn110:
+    Type: AWS::EC2::NetworkAclEntry
+    Properties: { NetworkAclId: !Ref AppNacl, RuleNumber: 110, Protocol: 6, RuleAction: allow, Egress: false, CidrBlock: 10.0.2.0/24, PortRange: { From: 80, To: 80 } }
+  AppNaclIn120:
+    Type: AWS::EC2::NetworkAclEntry
+    Properties: { NetworkAclId: !Ref AppNacl, RuleNumber: 120, Protocol: 6, RuleAction: allow, Egress: false, CidrBlock: 0.0.0.0/0, PortRange: { From: 1024, To: 65535 } }
+  AppNaclOut100:
+    Type: AWS::EC2::NetworkAclEntry
+    Properties: { NetworkAclId: !Ref AppNacl, RuleNumber: 100, Protocol: 6, RuleAction: allow, Egress: true, CidrBlock: 0.0.0.0/0, PortRange: { From: 443, To: 443 } }
+  AppNaclOut110:
+    Type: AWS::EC2::NetworkAclEntry
+    Properties: { NetworkAclId: !Ref AppNacl, RuleNumber: 110, Protocol: 6, RuleAction: allow, Egress: true, CidrBlock: 10.0.21.0/24, PortRange: { From: 3306, To: 3306 } }
+  AppNaclOut120:
+    Type: AWS::EC2::NetworkAclEntry
+    Properties: { NetworkAclId: !Ref AppNacl, RuleNumber: 120, Protocol: 6, RuleAction: allow, Egress: true, CidrBlock: 10.0.22.0/24, PortRange: { From: 3306, To: 3306 } }
+  AppNaclOut130:
+    Type: AWS::EC2::NetworkAclEntry
+    Properties: { NetworkAclId: !Ref AppNacl, RuleNumber: 130, Protocol: 6, RuleAction: allow, Egress: true, CidrBlock: 10.0.1.0/24, PortRange: { From: 1024, To: 65535 } }
+  AppNaclOut140:
+    Type: AWS::EC2::NetworkAclEntry
+    Properties: { NetworkAclId: !Ref AppNacl, RuleNumber: 140, Protocol: 6, RuleAction: allow, Egress: true, CidrBlock: 10.0.2.0/24, PortRange: { From: 1024, To: 65535 } }
+  AppNaclAssocA:
+    Type: AWS::EC2::SubnetNetworkAclAssociation
+    Properties: { SubnetId: !Ref AppSubnetA, NetworkAclId: !Ref AppNacl }
+  AppNaclAssocB:
+    Type: AWS::EC2::SubnetNetworkAclAssociation
+    Properties: { SubnetId: !Ref AppSubnetB, NetworkAclId: !Ref AppNacl }
+
+  DbNacl:
+    Type: AWS::EC2::NetworkAcl
+    Properties:
+      VpcId: !Ref Vpc
+      Tags: [{ Key: Name, Value: db-nacl }, { Key: Project, Value: SecureNet }]
+  DbNaclIn100:
+    Type: AWS::EC2::NetworkAclEntry
+    Properties: { NetworkAclId: !Ref DbNacl, RuleNumber: 100, Protocol: 6, RuleAction: allow, Egress: false, CidrBlock: 10.0.11.0/24, PortRange: { From: 3306, To: 3306 } }
+  DbNaclIn110:
+    Type: AWS::EC2::NetworkAclEntry
+    Properties: { NetworkAclId: !Ref DbNacl, RuleNumber: 110, Protocol: 6, RuleAction: allow, Egress: false, CidrBlock: 10.0.12.0/24, PortRange: { From: 3306, To: 3306 } }
+  DbNaclOut100:
+    Type: AWS::EC2::NetworkAclEntry
+    Properties: { NetworkAclId: !Ref DbNacl, RuleNumber: 100, Protocol: 6, RuleAction: allow, Egress: true, CidrBlock: 10.0.11.0/24, PortRange: { From: 1024, To: 65535 } }
+  DbNaclOut110:
+    Type: AWS::EC2::NetworkAclEntry
+    Properties: { NetworkAclId: !Ref DbNacl, RuleNumber: 110, Protocol: 6, RuleAction: allow, Egress: true, CidrBlock: 10.0.12.0/24, PortRange: { From: 1024, To: 65535 } }
+  DbNaclAssocA:
+    Type: AWS::EC2::SubnetNetworkAclAssociation
+    Properties: { SubnetId: !Ref DbSubnetA, NetworkAclId: !Ref DbNacl }
+  DbNaclAssocB:
+    Type: AWS::EC2::SubnetNetworkAclAssociation
+    Properties: { SubnetId: !Ref DbSubnetB, NetworkAclId: !Ref DbNacl }
+
+  # ---------------------------------------------------------------- IAM for SSM
+  SsmRole:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Effect: Allow
+            Principal: { Service: ec2.amazonaws.com }
+            Action: sts:AssumeRole
+      ManagedPolicyArns:
+        - arn:aws:iam::aws:policy/AmazonSSMManagedInstanceCore
+      Tags:
+        - { Key: Project, Value: SecureNet }
+  SsmInstanceProfile:
+    Type: AWS::IAM::InstanceProfile
+    Properties:
+      Roles: [!Ref SsmRole]
+
+  # ---------------------------------------------------------------- EC2
+  AppServer:
+    Type: AWS::EC2::Instance
+    DependsOn: AppDefaultRoute   # the NAT route must exist before user data runs dnf
+    Properties:
+      ImageId: !Ref LatestAmiId
+      InstanceType: t3.micro
+      SubnetId: !Ref AppSubnetA
+      SecurityGroupIds: [!Ref AppSg]
+      IamInstanceProfile: !Ref SsmInstanceProfile
+      UserData:
+        Fn::Base64: |
+          #!/bin/bash
+          dnf install -y httpd mariadb105
+          systemctl enable --now httpd
+          echo "<h1>Secure AWS Network - app-server-a</h1>" > /var/www/html/index.html
+      Tags:
+        - { Key: Name, Value: app-server-a }
+        - { Key: Project, Value: SecureNet }
+
+  # ---------------------------------------------------------------- ALB
+  AppTargetGroup:
+    Type: AWS::ElasticLoadBalancingV2::TargetGroup
+    Properties:
+      VpcId: !Ref Vpc
+      Protocol: HTTP
+      Port: 80
+      TargetType: instance
+      HealthCheckPath: /
+      Targets:
+        - { Id: !Ref AppServer, Port: 80 }
+      Tags:
+        - { Key: Name, Value: app-tg }
+        - { Key: Project, Value: SecureNet }
+  LoadBalancer:
+    Type: AWS::ElasticLoadBalancingV2::LoadBalancer
+    DependsOn: PublicDefaultRoute
+    Properties:
+      Type: application
+      Scheme: internet-facing
+      Subnets: [!Ref PublicSubnetA, !Ref PublicSubnetB]
+      SecurityGroups: [!Ref AlbSg]
+      Tags:
+        - { Key: Name, Value: !Sub "${NamePrefix}-alb" }
+        - { Key: Project, Value: SecureNet }
+  HttpListener:
+    Type: AWS::ElasticLoadBalancingV2::Listener
+    Properties:
+      LoadBalancerArn: !Ref LoadBalancer
+      Protocol: HTTP
+      Port: 80
+      DefaultActions:
+        - { Type: forward, TargetGroupArn: !Ref AppTargetGroup }
+
+  # ---------------------------------------------------------------- RDS
+  DbSubnetGroup:
+    Type: AWS::RDS::DBSubnetGroup
+    Properties:
+      DBSubnetGroupDescription: DB subnets
+      SubnetIds: [!Ref DbSubnetA, !Ref DbSubnetB]
+      Tags:
+        - { Key: Name, Value: db-subnet-group }
+        - { Key: Project, Value: SecureNet }
+  Database:
+    Type: AWS::RDS::DBInstance
+    DeletionPolicy: Delete          # no final snapshot, so no leftover storage charges
+    UpdateReplacePolicy: Delete
+    Properties:
+      Engine: mysql
+      DBInstanceClass: db.t3.micro
+      AllocatedStorage: "20"
+      StorageType: gp3
+      DBName: appdb
+      MasterUsername: admin
+      MasterUserPassword: !Ref DBPassword
+      DBSubnetGroupName: !Ref DbSubnetGroup
+      VPCSecurityGroups: [!Ref DbSg]
+      PubliclyAccessible: false
+      MultiAZ: false
+      BackupRetentionPeriod: 0
+      DeletionProtection: false
+      Tags:
+        - { Key: Name, Value: secure-db }
+        - { Key: Project, Value: SecureNet }
+
+Outputs:
+  AlbDnsName:
+    Description: Open this in a browser (http://...) for test 1
+    Value: !GetAtt LoadBalancer.DNSName
+  NatElasticIp:
+    Description: curl https://ifconfig.me from the EC2 must return this IP (test 3)
+    Value: !Ref NatEip
+  InstanceId:
+    Description: Connect with Session Manager
+    Value: !Ref AppServer
+  DbEndpoint:
+    Description: Use with mysql -h (test 5)
+    Value: !GetAtt Database.Endpoint.Address
+  VpcId:
+    Value: !Ref Vpc
