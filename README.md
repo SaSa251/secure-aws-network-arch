@@ -73,7 +73,7 @@ secure-aws-network-arch/
 ├── README.md
 ├── .gitignore
 ├── week1-vpc/
-├── week2-hybrid/
+├── week2-connectivity/
 ├── week3-edge/
 ├── week4-monitoring/
 └── final-report/
