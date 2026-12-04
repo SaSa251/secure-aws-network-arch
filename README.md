@@ -17,7 +17,7 @@ A 4-week hands-on project that designs, builds, secures and monitors a multi-lay
 | Week | Topic | Folder |
 |------|-------|--------|
 | 1 | VPC Core Architecture | [`week1-vpc/`](./week1-vpc) |
-| 2 | Advanced Connectivity & Hybrid Networking | [`week2-hybrid/`](./week2-hybrid) |
+| 2 | Advanced Connectivity & Hybrid Networking | [`week2-hybrid/`](./week2-connectivity) |
 | 3 | Edge Security, WAF, DDoS & Content Delivery | [`week3-edge/`](./week3-edge) |
 | 4 | Network Monitoring, Detection & Incident Response | [`week4-monitoring/`](./week4-monitoring) |
 | - | Final secure network report | [`final-report/`](./final-report) |
