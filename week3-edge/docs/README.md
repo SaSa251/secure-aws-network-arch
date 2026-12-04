@@ -1,31 +1,21 @@
-# Week 3 • Edge Security and Content Delivery
+# Week 3 | Technical Capstone Report
 
-## CloudFront and S3 lab
+## Objective and outcome
 
-CloudFront distribution `depi-week3-edge` serves two test pages from the S3 bucket `depi-week3` in Europe (Frankfurt), `eu-central-1`. S3 Block Public Access stays enabled. CloudFront uses Origin Access Control (OAC) to sign requests to the S3 REST origin. The S3 bucket policy grants object reads to this distribution.
+The team built a public HTTPS entry point for static content while restricting direct access to the S3 origin. CloudFront and WAF provide the edge entry point. CloudFront uses Origin Access Control to sign requests to the private Frankfurt bucket. Route 53 monitors the distribution through its public HTTPS hostname.
 
-The lab uses the CloudFront-provided HTTPS hostname and pay-as-you-go billing. AWS WAF is attached in the CloudFront global scope. The optional Layer 7 DDoS protection was left off.
+The lab verified the origin restriction, the custom WAF rule and the availability of the main page. The report also documents the proposed DNS alias, DDoS response plan and attempts to use Global Accelerator and Firewall Manager.
 
-[Edge architecture diagram](../diagrams/edge-architecture.png) · [AWS guide to S3 origin access](https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/private-content-restricting-access-to-s3.html)
+## Architecture and verification
 
-## AWS WAF rule set
-
-The global web ACL initially contained three baseline rules. The console capture shows their count. Individual baseline names and overrides are unavailable. The lab added `block-waf-test` with action Block, field URI path, exact match `/waf-test.html`, and text transformation None.
-
-## Deployment and test evidence
-
-| Evidence | Observation |
+| Design decision | Reason and evidence |
 |---|---|
-| [01-s3-objects](../screenshots/01-s3-objects.png) | Both HTML uploads succeeded in the lab bucket. |
-| [02-cloudfront-origin](../screenshots/02-cloudfront-origin.png) | The review shows the Frankfurt S3 origin, CloudFront access granted, and WAF security enabled. |
-| [03-waf-baseline](../screenshots/03-waf-baseline.png) | The global web ACL listed three rules before the custom rule. |
-| [04-test-path-before](../screenshots/04-test-path-before.png) | CloudFront served the test path before the block. |
-| [05-waf-rule](../screenshots/05-waf-rule.png) | The rule matches the exact test path and blocks it. |
-| [06-test-path-blocked](../screenshots/06-test-path-blocked.png) | The same test URL returned HTTP 403 after the rule change. |
-| [07-index-available](../screenshots/07-index-available.png) | The index page still loaded after the test path was blocked. |
-| [08-s3-access-denied](../screenshots/08-s3-access-denied.png) | The direct S3 object URL returned AccessDenied. |
-| [09-route53-healthy](../screenshots/09-route53-healthy.png) | The HTTPS check shows Healthy and multiple regional checkers received HTTP 200. |
-| [10-account-access](../screenshots/10-account-access.png) | The Global Accelerator attempt reached the account setup screen. The operator reported the same outcome for Firewall Manager. |
+| Private S3 origin with Origin Access Control | CloudFront provides the viewer entry point. The tested object returned `AccessDenied` when accessed directly over its S3 URL. |
+| AWS WAF at CloudFront | The exact URI-path rule blocked `/waf-test.html` with HTTP 403 while `/index.html` still loaded. |
+| Independent Route 53 HTTPS probe | The check verified that the main page responded from the viewer side. |
+| Existing Week 1 ALB as a candidate Global Accelerator endpoint | The Frankfurt target group had one healthy target on port 80. Account setup prevented the accelerator deployment. The ALB was outside the CloudFront-to-S3 request path. |
+
+[Architecture diagram](../diagrams/edge-architecture.png) · [Deployment settings](deployment-notes.md) · [Final WAF rules](waf-rules.md) · [Observed test results](test-results.md)
 
 ## DDoS mitigation plan
 
@@ -62,6 +52,7 @@ The custom hostname, hosted zone, and alias remain proposed. The lab deployed th
 ## Account access limitations
 
 | Service | Deployment result |
+|---|---|
 |---|---|
 | Global Accelerator | Before attempting deployment, the team verified that the Frankfurt ALB target group had one healthy registered target, `app-server-a`, on port 80 in `eu-central-1a`. [Target health](../screenshots/12-alb-target-health.png). Opening the service redirected to the AWS account setup page. AWS listed incomplete registration and Free account plan restrictions as possible causes. The exact account condition was unconfirmed, and no accelerator was created. [Console evidence](../screenshots/10-account-access.png) |
 | Firewall Manager | The lab operator reported the same account setup screen when opening Firewall Manager. No policy was created. The proposed policy uses AWS Organizations and AWS Config. |
