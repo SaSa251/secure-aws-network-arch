@@ -1,8 +1,0 @@
-fields @timestamp, @message
-| filter @message like /REJECT/
-| parse @message "* * * * * * * * * * * * * *" as version, account, eni, sourceIP, destinationIP, sourcePort, destinationPort, protocol, packets, bytes, startTime, endTime, action, logStatus
-| stats count(*) as attempts,
-        count_distinct(destinationPort) as uniquePorts
-  by sourceIP
-| filter uniquePorts >= 5
-| sort attempts desc

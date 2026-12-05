@@ -1,4 +1,0 @@
-fields @timestamp, @message
-| filter @message like /ACCEPT/
-| sort @timestamp desc
-| limit 50
