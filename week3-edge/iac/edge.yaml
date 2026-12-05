@@ -1,0 +1,130 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Description: Week 3 CloudFront, Origin Access Control, global WAF web ACL and Route 53 health check.
+Parameters:
+  OriginDomain:
+    Type: String
+    Description: RegionalDomainName from the Frankfurt origin stack.
+  BlockTestPath:
+    Type: String
+    Default: 'true'
+    AllowedValues: ['true', 'false']
+    Description: Set false for the baseline test and true for the final lab configuration.
+Rules:
+  VirginiaOnly:
+    Assertions:
+      - Assert: !Equals [!Ref 'AWS::Region', us-east-1]
+        AssertDescription: CloudFront-scoped WAF requires us-east-1.
+Conditions:
+  EnableTestBlock: !Equals [!Ref BlockTestPath, 'true']
+Resources:
+  OriginAccess:
+    Type: AWS::CloudFront::OriginAccessControl
+    Properties:
+      OriginAccessControlConfig:
+        Name: !Sub 'week3-${AWS::StackName}'
+        OriginAccessControlOriginType: s3
+        SigningBehavior: always
+        SigningProtocol: sigv4
+  WebAcl:
+    Type: AWS::WAFv2::WebACL
+    Properties:
+      Scope: CLOUDFRONT
+      DefaultAction: {Allow: {}}
+      VisibilityConfig:
+        CloudWatchMetricsEnabled: true
+        SampledRequestsEnabled: true
+        MetricName: Week3EdgeAcl
+      Rules:
+        - Name: AWS-AWSManagedRulesAmazonIpReputationList
+          Priority: 0
+          OverrideAction: {None: {}}
+          Statement:
+            ManagedRuleGroupStatement:
+              VendorName: AWS
+              Name: AWSManagedRulesAmazonIpReputationList
+          VisibilityConfig:
+            CloudWatchMetricsEnabled: true
+            SampledRequestsEnabled: true
+            MetricName: AWSManagedRulesAmazonIpReputationList
+        - Name: AWS-AWSManagedRulesCommonRuleSet
+          Priority: 1
+          OverrideAction: {None: {}}
+          Statement:
+            ManagedRuleGroupStatement:
+              VendorName: AWS
+              Name: AWSManagedRulesCommonRuleSet
+          VisibilityConfig:
+            CloudWatchMetricsEnabled: true
+            SampledRequestsEnabled: true
+            MetricName: AWSManagedRulesCommonRuleSet
+        - Name: AWS-AWSManagedRulesKnownBadInputsRuleSet
+          Priority: 2
+          OverrideAction: {None: {}}
+          Statement:
+            ManagedRuleGroupStatement:
+              VendorName: AWS
+              Name: AWSManagedRulesKnownBadInputsRuleSet
+          VisibilityConfig:
+            CloudWatchMetricsEnabled: true
+            SampledRequestsEnabled: true
+            MetricName: AWSManagedRulesKnownBadInputsRuleSet
+        - !If
+          - EnableTestBlock
+          - Name: block-waf-test
+            Priority: 3
+            Action: {Block: {}}
+            Statement:
+              ByteMatchStatement:
+                FieldToMatch: {UriPath: {}}
+                PositionalConstraint: EXACTLY
+                SearchString: /waf-test.html
+                TextTransformations:
+                  - Priority: 0
+                    Type: NONE
+            VisibilityConfig:
+              CloudWatchMetricsEnabled: true
+              SampledRequestsEnabled: true
+              MetricName: BlockWafTest
+          - !Ref 'AWS::NoValue'
+  Distribution:
+    Type: AWS::CloudFront::Distribution
+    Properties:
+      DistributionConfig:
+        Enabled: true
+        Comment: DEPI Week 3 edge lab
+        WebACLId: !GetAtt WebAcl.Arn
+        Origins:
+          - Id: private-s3
+            DomainName: !Ref OriginDomain
+            OriginAccessControlId: !GetAtt OriginAccess.Id
+            S3OriginConfig:
+              OriginAccessIdentity: ''
+        DefaultCacheBehavior:
+          TargetOriginId: private-s3
+          ViewerProtocolPolicy: redirect-to-https
+          CachePolicyId: 658327ea-f89d-4fab-a63d-7e88639e58f6
+          Compress: true
+      Tags:
+        - Key: Name
+          Value: depi-week3-edge
+  HealthCheck:
+    Type: AWS::Route53::HealthCheck
+    Properties:
+      HealthCheckConfig:
+        Type: HTTPS
+        FullyQualifiedDomainName: !GetAtt Distribution.DomainName
+        Port: 443
+        ResourcePath: /index.html
+        RequestInterval: 30
+        FailureThreshold: 3
+        EnableSNI: true
+      HealthCheckTags:
+        - Key: Name
+          Value: depi-week3-cloudfront-health
+Outputs:
+  DistributionId:
+    Value: !Ref Distribution
+  DomainName:
+    Value: !GetAtt Distribution.DomainName
+  HealthCheckId:
+    Value: !Ref HealthCheck

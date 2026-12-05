@@ -1,0 +1,48 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Description: Week 3 private S3 origin in Frankfurt. Update with the distribution ID after creating the edge stack.
+Parameters:
+  DistributionId:
+    Type: String
+    Default: ''
+    AllowedPattern: '^([A-Z0-9]+)?$'
+Rules:
+  FrankfurtOnly:
+    Assertions:
+      - Assert: !Equals [!Ref 'AWS::Region', eu-central-1]
+        AssertDescription: Deploy this origin stack in Frankfurt.
+Conditions:
+  HasDistribution: !Not [!Equals [!Ref DistributionId, '']]
+Resources:
+  OriginBucket:
+    Type: AWS::S3::Bucket
+    Properties:
+      OwnershipControls:
+        Rules:
+          - ObjectOwnership: BucketOwnerEnforced
+      PublicAccessBlockConfiguration:
+        BlockPublicAcls: true
+        IgnorePublicAcls: true
+        BlockPublicPolicy: true
+        RestrictPublicBuckets: true
+  OriginPolicy:
+    Type: AWS::S3::BucketPolicy
+    Condition: HasDistribution
+    Properties:
+      Bucket: !Ref OriginBucket
+      PolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Sid: AllowDistributionRead
+            Effect: Allow
+            Principal:
+              Service: cloudfront.amazonaws.com
+            Action: s3:GetObject
+            Resource: !Sub '${OriginBucket.Arn}/*'
+            Condition:
+              StringEquals:
+                AWS:SourceArn: !Sub 'arn:${AWS::Partition}:cloudfront::${AWS::AccountId}:distribution/${DistributionId}'
+Outputs:
+  BucketName:
+    Value: !Ref OriginBucket
+  OriginDomain:
+    Value: !GetAtt OriginBucket.RegionalDomainName
