@@ -21,3 +21,7 @@ The lab used the AWS console. S3 was deployed in Frankfurt (`eu-central-1`). Clo
 | Route 53 | `depi-week3-cloudfront-health`, HTTPS on port 443, `/index.html`, 30-second interval, failure threshold 3, SNI enabled |
 
 The lab used the default distribution hostname. The custom-domain DNS alias and ACM certificate are proposed. The report records the account access screens that prevented a Global Accelerator or Firewall Manager deployment. [Account access limitations](README.md#account-access-limitations)
+
+## CloudFormation reproduction
+
+[Deployment guide](../iac/README.md) · [Frankfurt S3 template](../iac/origin.yaml) · [Edge and health check template](../iac/edge.yaml)

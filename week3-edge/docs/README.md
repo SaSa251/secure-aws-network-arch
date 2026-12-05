@@ -53,6 +53,5 @@ The custom hostname, hosted zone, and alias remain proposed. The lab deployed th
 
 | Service | Deployment result |
 |---|---|
-|---|---|
 | Global Accelerator | Before attempting deployment, the team verified that the Frankfurt ALB target group had one healthy registered target, `app-server-a`, on port 80 in `eu-central-1a`. [Target health](../screenshots/12-alb-target-health.png). Opening the service redirected to the AWS account setup page. AWS listed incomplete registration and Free account plan restrictions as possible causes. The exact account condition was unconfirmed, and no accelerator was created. [Console evidence](../screenshots/10-account-access.png) |
 | Firewall Manager | The lab operator reported the same account setup screen when opening Firewall Manager. No policy was created. The proposed policy uses AWS Organizations and AWS Config. |

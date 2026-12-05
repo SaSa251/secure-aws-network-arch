@@ -17,3 +17,7 @@ Week 3 deployed CloudFront and AWS WAF in front of a private S3 origin in Frankf
 | Global Accelerator and Firewall Manager | [Comparison and deployment limitations](docs/README.md#cloudfront-compared-with-global-accelerator) |
 
 [Read the full Week 3 report](docs/README.md)
+
+## Reproduce the lab
+
+The original deployment and tests used the AWS console. The [CloudFormation guide](iac/README.md) recreates the architecture with a Frankfurt origin stack and a US East (N. Virginia) edge stack. The guide includes both HTML files and the before-and-after WAF test. These templates have been checked locally. A live stack deployment is unverified.
