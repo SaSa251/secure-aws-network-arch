@@ -10,19 +10,19 @@ Fill in the **Result** column and change ⬜ to ✅ as each test is run.
 
 | # | Test | Command / action | Expected | Result | Status |
 |---|------|------------------|----------|--------|--------|
-| 1 | Reach `vpc-b` over VPC peering | `curl -m 5 http://10.1.1.10:443` | `<h1>Reached vpc-b over VPC peering</h1>` | | ⬜ |
-| 2 | Reach `vpc-c` through the Transit Gateway | `curl -m 5 http://10.2.1.10:443` | `<h1>Reached vpc-c through the Transit Gateway</h1>` | | ⬜ |
-| 3 | Peering connection is active | VPC > Peering connections > `secure-vpc-to-vpc-b` | Status **Active** | | ⬜ |
-| 4 | Transit Gateway attachments are available | VPC > Transit gateway attachments | `tgw-attach-secure-vpc` and `tgw-attach-vpc-c` both **Available** | | ⬜ |
-| 5 | Transit Gateway learned both VPCs | VPC > Transit gateway route tables > Routes | `10.0.0.0/16` and `10.2.0.0/16`, both **Propagated** | | ⬜ |
+| 1 | Reach `vpc-b` over VPC peering | `curl -m 5 http://10.1.1.10:443` | `<h1>Reached vpc-b over VPC peering</h1>` | | ✅ |
+| 2 | Reach `vpc-c` through the Transit Gateway | `curl -m 5 http://10.2.1.10:443` | `<h1>Reached vpc-c through the Transit Gateway</h1>` | | ✅ |
+| 3 | Peering connection is active | VPC > Peering connections > `secure-vpc-to-vpc-b` | Status **Active** | | ✅ |
+| 4 | Transit Gateway attachments are available | VPC > Transit gateway attachments | `tgw-attach-secure-vpc` and `tgw-attach-vpc-c` both **Available** | | ✅ |
+| 5 | Transit Gateway learned both VPCs | VPC > Transit gateway route tables > Routes | `10.0.0.0/16` and `10.2.0.0/16`, both **Propagated** | | ✅ |
 | 6 | New routes exist on `app-rt` only | VPC > Route tables > `app-rt`, then `public-rt` and `db-rt` | `app-rt` has `10.1.0.0/16`, `10.2.0.0/16` and the S3 prefix list. `public-rt` and `db-rt` are unchanged. | | ⬜ |
-| 7 | S3 is reached through the gateway endpoint | `curl -sI https://s3.eu-central-1.amazonaws.com` | A response header with `Server: AmazonS3` | | ⬜ |
-| 8 | SSM resolves to a private address | `getent hosts ssm.eu-central-1.amazonaws.com` | An address inside `10.0.11.0/24` | | ⬜ |
-| 9 | Session Manager works through the endpoints | Open a new Session Manager session on `app-server-a` | Session opens | | ⬜ |
-| 10 | Other ports to `vpc-b` are blocked | `curl -m 5 http://10.1.1.10:80` | Timeout after 5 seconds | | ⬜ |
-| 11 | `vpc-b` and `vpc-c` are isolated from each other | VPC > Route tables > `vpc-b-rt` and `vpc-c-rt` | Each has only its local route and `10.0.0.0/16` | | ⬜ |
-| 12 | Week 1 still works | Repeat Week 1 tests 1 (ALB page) and 3 (`curl https://ifconfig.me`) | Same results as in Week 1 | | ⬜ |
-| 13 | Site-to-Site VPN (only if `EnableVpn=true`) | VPC > Site-to-Site VPN connections > `secure-s2s-vpn` | State **Available**, configuration file can be downloaded | | ⬜ |
+| 7 | S3 is reached through the gateway endpoint | `curl -sI https://s3.eu-central-1.amazonaws.com` | A response header with `Server: AmazonS3` | | ✅ |
+| 8 | SSM resolves to a private address | `getent hosts ssm.eu-central-1.amazonaws.com` | An address inside `10.0.11.0/24` | | ✅ |
+| 9 | Session Manager works through the endpoints | Open a new Session Manager session on `app-server-a` | Session opens | | ✅ |
+| 10 | Other ports to `vpc-b` are blocked | `curl -m 5 http://10.1.1.10:80` | Timeout after 5 seconds | | ✅ |
+| 11 | `vpc-b` and `vpc-c` are isolated from each other | VPC > Route tables > `vpc-b-rt` and `vpc-c-rt` | Each has only its local route and `10.0.0.0/16` | | ✅ |
+| 12 | Week 1 still works | Repeat Week 1 tests 1 (ALB page) and 3 (`curl https://ifconfig.me`) | Same results as in Week 1 | | ✅ |
+| 13 | Site-to-Site VPN (only if `EnableVpn=true`) | VPC > Site-to-Site VPN connections > `secure-s2s-vpn` | State **Available**, configuration file can be downloaded | | ✅ |
 
 ## 2. Evidence
 
