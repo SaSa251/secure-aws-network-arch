@@ -60,11 +60,11 @@ A 4-week hands-on project that designs, builds, secures and monitors a multi-lay
 **Scope:** VPC Flow Logs, Traffic Mirroring, CloudWatch, Athena log analysis, compromised-instance simulation, isolation, SG changes, snapshots and evidence collection.
 
 **Deliverables:**
-- [ ] Flow log queries
-- [ ] Detection use cases
-- [ ] Compromised-instance IR runbook
-- [ ] Evidence collection notes
-- [ ] Final secure network report
+- [x] Flow log queries
+- [x] Detection use cases
+- [x] Compromised-instance IR runbook
+- [x] Evidence collection notes
+- [x] Final secure network report
 
 ## Repository Structure
 
