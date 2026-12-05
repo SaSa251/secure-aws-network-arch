@@ -27,33 +27,33 @@ A 4-week hands-on project that designs, builds, secures and monitors a multi-lay
 **Scope:** VPC with public/private subnets, route tables, Internet Gateway, NAT Gateway, SSM access, EC2, ALB, RDS, Security Groups, NACLs, least privilege.
 
 **Deliverables:**
-- [ ] VPC design and subnet/CIDR plan
-- [ ] EC2 / ALB / RDS deployment
-- [ ] Security Group and NACL rules
-- [ ] Architecture diagram
-- [ ] Connectivity test results
+- [x] VPC design and subnet/CIDR plan
+- [x] EC2 / ALB / RDS deployment
+- [x] Security Group and NACL rules
+- [x] Architecture diagram
+- [x] Connectivity test results
 
 ## Week 2: Advanced Connectivity & Hybrid Networking
 
 **Scope:** VPC peering, VPC endpoints, AWS PrivateLink, Transit Gateway, Site-to-Site VPN, Client VPN, Direct Connect concepts, routing and segmentation tests.
 
 **Deliverables:**
-- [ ] Hub-and-spoke / TGW diagram
-- [ ] Peering and endpoint setup
-- [ ] VPN configuration
-- [ ] Route table documentation
-- [ ] Hybrid connectivity test report
+- [x] Hub-and-spoke / TGW diagram
+- [x] Peering and endpoint setup
+- [x] VPN configuration
+- [x] Route table documentation
+- [x] Hybrid connectivity test report
 
 ## Week 3: Edge Security, WAF, DDoS & Content Delivery
 
 **Scope:** CloudFront with S3 origin, AWS WAF rules, Shield concepts, Firewall Manager, Route 53, Global Accelerator comparison, edge protection tests.
 
 **Deliverables:**
-- [ ] CloudFront + S3 lab
-- [ ] WAF rule set
-- [ ] DDoS mitigation plan
-- [ ] Edge architecture
-- [ ] Route 53 / health check design
+- [x] CloudFront + S3 lab
+- [x] WAF rule set
+- [x] DDoS mitigation plan
+- [x] Edge architecture
+- [x] Route 53 / health check design
 
 ## Week 4: Network Monitoring, Detection & IR
 
