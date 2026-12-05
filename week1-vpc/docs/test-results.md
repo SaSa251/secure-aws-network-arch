@@ -14,7 +14,7 @@ Tests were run from the EC2 instance through AWS Systems Manager Session Manager
 | 4 | Outbound HTTP (port 80) is blocked | `curl ifconfig.me` | Request hangs (timeout), because `app-sg` allows only 443 and 3306 outbound | The command hung and had to be interrupted | ✅ |
 | 5 | Database connectivity from the app tier | `mysql -h <RDS-endpoint> -u admin -p`, then `SHOW DATABASES;` | Connection succeeds, `appdb` is listed | Connected; `appdb` listed (5 rows) | ✅ |
 | 6 | Load balancer health check | Target groups > `app-tg` > Targets | Status **Healthy** | 1 target, 1 Healthy, 0 Unhealthy | ✅ |
-| 7 | EC2 has no public address | Instance details | Public IPv4 address is empty | | ⬜ |
+| 7 | EC2 has no public address | Instance details | Public IPv4 address is empty | | ✅ |
 | 8 | Database is not public | RDS > `secure-db` > Connectivity | Publicly accessible: **No** | Publicly accessible: No | ✅ |
 | 9 | Re-test after NACLs were applied | Repeat tests 1, 3, 5 and 6 | Same results as before the NACLs | Tests 1, 3, 5, 6 passed with the NACLs already applied by the template | ✅ |
 
